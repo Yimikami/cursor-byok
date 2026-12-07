@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Honor the model selected in an agent request when legacy model details are missing or stale. During inference, an unrecognized selector such as Auto now allows the resolved request model or the run's selected adapter to take precedence over the configured default.
+
 ## [1.1.0] - 2026-11-26
 
 ### Fixed

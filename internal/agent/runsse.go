@@ -103,13 +103,16 @@ func AdapterTargetFromRelay(a relay.AdapterInfo) AdapterTarget {
 	}
 }
 
-func ResolveAdapterForModel(adapters []AdapterTarget, requested string) (AdapterTarget, bool) {
+// Try the caller's model identifiers in order before falling back to the active adapter.
+func ResolveAdapterForModel(adapters []AdapterTarget, modelIDs ...string) (AdapterTarget, bool) {
 	if len(adapters) == 0 {
 		return AdapterTarget{}, false
 	}
-	requested = strings.TrimSpace(requested)
-
-	if requested != "" {
+	for _, id := range modelIDs {
+		requested := strings.TrimSpace(id)
+		if requested == "" {
+			continue
+		}
 		for _, a := range adapters {
 			if strings.EqualFold(requested, a.StableID) || strings.EqualFold(requested, a.Model) || (a.DisplayName != "" && strings.EqualFold(requested, a.DisplayName)) {
 				return a, true
@@ -122,15 +125,12 @@ func ResolveAdapterForModel(adapters []AdapterTarget, requested string) (Adapter
 }
 
 func ResolveAdapterForAgentSession(adapters []AdapterTarget, sess *Session) (AdapterTarget, bool) {
-	requested := ""
-	if sess != nil && sess.ModelDetails != nil {
-		requested = sess.ModelDetails.GetModelId()
-		if requested == "" {
-			requested = sess.ModelDetails.GetDisplayModelId()
-		}
+	if sess == nil {
+		return ResolveAdapterForModel(adapters)
 	}
-	target, ok := ResolveAdapterForModel(adapters, requested)
-	if ok && sess != nil && sess.RequestedModel != nil {
+	target, ok := ResolveAdapterForModel(adapters,
+		sess.RequestedModel.GetModelId(), sess.ModelDetails.GetModelId(), sess.ModelDetails.GetDisplayModelId())
+	if ok {
 		for _, param := range sess.RequestedModel.GetParameters() {
 			if param.GetId() == "reasoning" && param.GetValue() != "none" {
 				target.Opts.ReasoningEffort = param.GetValue()
@@ -645,8 +645,11 @@ func providerFromURL(url string) string {
 }
 
 func requestedModelForSession(sess *Session) string {
-	if sess == nil || sess.ModelDetails == nil {
+	if sess == nil {
 		return ""
+	}
+	if id := strings.TrimSpace(sess.RequestedModel.GetModelId()); id != "" {
+		return id
 	}
 	if id := sess.ModelDetails.GetModelId(); id != "" {
 		return id

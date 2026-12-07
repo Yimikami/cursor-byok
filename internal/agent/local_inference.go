@@ -88,26 +88,19 @@ func runLocalInferenceInvocation(ctx context.Context, invoke *inferencev1.RunInf
 		return errors.New("full uncompressed inference request required; delta/compression was not negotiated")
 	}
 	requested := request.GetRequestedModel()
-	modelID := request.GetModelId()
-	if requested.GetModelId() != "" {
-		modelID = requested.GetModelId()
-	}
-	if modelID == "" {
-		modelID = runModel.GetModelId()
-	}
-	if requested == nil {
-		requested = runModel
-	}
-	if modelID != "" {
+	if requested.GetModelId() != "" || request.GetModelId() != "" || runModel.GetModelId() != "" {
 		var ok bool
 		var adapters []AdapterTarget
 		if resolve != nil {
 			adapters = resolve()
 		}
-		target, ok = ResolveAdapterForModel(adapters, modelID)
+		target, ok = ResolveAdapterForModel(adapters, requested.GetModelId(), request.GetModelId(), runModel.GetModelId())
 		if !ok {
 			return errors.New("no BYOK adapter configured")
 		}
+	}
+	if requested == nil {
+		requested = runModel
 	}
 	for _, parameter := range requested.GetParameters() {
 		if parameter.GetId() == "reasoning" || parameter.GetId() == "reasoning_effort" {
